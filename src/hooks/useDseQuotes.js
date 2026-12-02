@@ -6,7 +6,7 @@ export function useDseQuotes({ enabled = true } = {}) {
   const [status, setStatus] = useState('idle')
   const [error, setError] = useState('')
   const [lastUpdated, setLastUpdated] = useState(null)
-  const [isStale, setIsStale] = useState(false)
+  const [isStale, setIsStale] = useState(true)
   const [marketOpen, setMarketOpen] = useState(isDseMarketOpen())
   const quotesRef = useRef({})
 
@@ -24,6 +24,7 @@ export function useDseQuotes({ enabled = true } = {}) {
       quotesRef.current = result.quotes
       setQuotes(result.quotes)
       setLastUpdated(result.fetchedAt)
+      try { localStorage.setItem('dse-quotes-v1', JSON.stringify(result)) } catch { /* Storage is optional. */ }
       setIsStale(result.stale)
       setError('')
       setStatus('ready')
@@ -39,6 +40,7 @@ export function useDseQuotes({ enabled = true } = {}) {
 
   useEffect(() => {
     if (!enabled) {
+      quotesRef.current = {}
       setQuotes({})
       setStatus('idle')
       setError('')
@@ -47,6 +49,15 @@ export function useDseQuotes({ enabled = true } = {}) {
       return undefined
     }
 
+    try {
+      const saved = JSON.parse(localStorage.getItem('dse-quotes-v1') || 'null')
+      if (saved?.quotes && Object.keys(saved.quotes).length && Number.isFinite(Date.parse(saved.fetchedAt))) {
+        quotesRef.current = saved.quotes
+        setQuotes(saved.quotes)
+        setLastUpdated(saved.fetchedAt)
+        setIsStale(true)
+      }
+    } catch { /* Storage is optional. */ }
     loadQuotes()
 
     const pollTimer = window.setInterval(() => {

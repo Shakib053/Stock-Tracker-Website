@@ -45,7 +45,7 @@ export function buildPositions(lots, quotes = {}, quotesAreStale = false) {
     const unrealized = exitValue == null ? null : exitValue - position.cost
     return {
       ...position, ltp, dayChange: quote?.change ?? null,
-      quoteSource: quote ? (quotesAreStale ? 'cached' : 'live') : position.lastQuote != null ? 'cached' : 'none', marketValue,
+      quoteSource: quote?.ltp != null ? (quotesAreStale ? 'cached' : 'live') : position.lastQuote != null ? 'cached' : 'none', marketValue,
       unrealized, returnPct: unrealized == null || !position.cost ? null : unrealized / position.cost * 100,
     }
   }).sort((a, b) => (b.marketValue || 0) - (a.marketValue || 0))
@@ -56,12 +56,13 @@ export function buildSummary(positions, transactions, lots, selectedFiscal) {
   const datedFiscal = transactions.filter((tx) => inFiscalYear(tx.date, selectedFiscal))
   const sells = transactions.filter((tx) => tx.type === 'sell')
   const cost = positions.reduce((sum, item) => sum + item.cost, 0)
+  const incomplete = positions.some((item) => item.marketValue == null)
   const marketValue = positions.reduce((sum, item) => sum + (item.marketValue || 0), 0)
   const unrealized = positions.reduce((sum, item) => sum + (item.unrealized || 0), 0)
   return {
     totalStocks: positions.length,
     totalShares: positions.reduce((sum, item) => sum + Number(item.quantity || 0), 0),
-    cost, marketValue, unrealized, unrealizedPct: cost ? unrealized / cost * 100 : 0,
+    cost, marketValue: incomplete ? null : marketValue, unrealized: incomplete ? null : unrealized, unrealizedPct: incomplete ? null : cost ? unrealized / cost * 100 : 0,
     fiscalInvestment: datedFiscal.filter((tx) => tx.type === 'buy').reduce((sum, tx) => sum + netAmount(tx), 0),
     fiscalRealized: datedFiscal.filter((tx) => tx.type === 'sell').reduce((sum, tx) => sum + realizedProfit(tx, lotsById), 0),
     lifetimeRealized: sells.reduce((sum, tx) => sum + realizedProfit(tx, lotsById), 0),

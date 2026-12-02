@@ -90,3 +90,25 @@ test('migrated buy deletion retains the legacy identifier for source cleanup', (
   const deletion = buildTransactionDeletion(buy.id, [buy], [])
   assert.equal(deletion.transaction.legacyStockId, 'stock')
 })
+
+
+test('missing prices leave portfolio valuation and returns unavailable', () => {
+  const lots = [
+    { symbol: 'GP', remainingQty: 10, price: 100 },
+    { symbol: 'RENATA', remainingQty: 2, price: 500 },
+  ]
+  const positions = buildPositions(lots, { GP: { ltp: 120 } })
+  const summary = buildSummary(positions, [], lots, 'FY 2026–27')
+  assert.ok(Math.abs(summary.cost - 2000.8) < 0.000001)
+  assert.equal(summary.marketValue, null)
+  assert.equal(summary.unrealized, null)
+  assert.equal(summary.unrealizedPct, null)
+  assert.equal(positions.find((p) => p.symbol === 'RENATA').quoteSource, 'none')
+})
+
+test('a quote without an LTP uses the saved price with cached provenance', () => {
+  const positions = buildPositions([{ symbol: 'GP', remainingQty: 10, price: 100, lastQuote: 110 }], { GP: { ltp: null } })
+  assert.equal(positions[0].ltp, 110)
+  assert.equal(positions[0].quoteSource, 'cached')
+  assert.equal(buildSummary(positions, [], [], 'FY 2026–27').marketValue, 1100)
+})
